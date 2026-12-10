@@ -31,7 +31,98 @@ function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 function renderCart(){const root=$("#cartContent");if(!root)return;const c=cart();if(!c.length){root.innerHTML=`<div class="empty">${tr("Твій кошик поки порожній.","Your basket is empty.")}<p><a class="btn" href="catalog.html">${tr("Перейти до каталогу","Browse products")}</a></p></div>`;return}let total=0;root.innerHTML=c.map(x=>{const p=PRODUCTS.find(y=>y.id===x.id);if(!p)return"";total+=p.priceGBP*x.qty;return `<div class="cart-row"><div class="cart-thumb">${productImages(p)[0]?`<img src="${productImages(p)[0]}" onerror="this.style.display='none'">`:""}</div><div><h3>${productName(p)}</h3><span class="price">${money(p.priceGBP)}</span></div><input aria-label="Quantity" type="number" min="1" max="20" value="${x.qty}" onchange="changeQty('${p.id}',this.value)"><button class="mini-btn remove" onclick="removeItem('${p.id}')">${tr("Видалити","Remove")}</button></div>`}).join("")+`<div class="cart-total"><span>${tr("Разом:","Total:")}</span><strong>${money(total)}</strong><a class="btn" href="checkout.html">${tr("Оформити замовлення","Checkout")}</a></div>`}
 function changeQty(id,q){let c=cart();let x=c.find(y=>y.id===id);if(x)x.qty=Math.max(1,Math.min(20,Number(q)||1));saveCart(c);renderCart()}
 function removeItem(id){saveCart(cart().filter(x=>x.id!==id));renderCart()}
-function renderCheckout(){const summary=$("#checkoutSummary");if(!summary)return;const c=cart();if(!c.length){summary.innerHTML=`<div class="empty">${tr("Кошик порожній. Спочатку додай товар.","Your basket is empty. Add a product first.")}<p><a href="catalog.html" class="btn">${tr("До каталогу","Shop now")}</a></p></div>`;$("#orderForm").style.display="none";return}let total=0;summary.innerHTML=`<div class="notice">${c.map(x=>{const p=PRODUCTS.find(y=>y.id===x.id);if(!p)return"";total+=p.priceGBP*x.qty;return `${productName(p)} × ${x.qty}`}).join("<br>")}<hr><strong>${tr("Разом:","Total:")} ${money(total)}</strong></div>`;$("#orderForm").onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const order={number:"LV"+Date.now().toString().slice(-7),items:c,total:money(total),customer:data,date:new Date().toISOString()};let orders=JSON.parse(localStorage.getItem("lavera_orders")||"[]");orders.push(order);localStorage.setItem("lavera_orders",JSON.stringify(orders));saveCart([]);e.target.style.display="none";$("#orderResult").innerHTML=`<div class="notice"><h2>${tr("Дякуємо за замовлення!","Thank you for your order!")}</h2><p>${tr("Номер замовлення:","Order number:")} <strong>${order.number}</strong></p><p>${tr("Це демонстраційний сайт: замовлення збережене лише у вашому браузері. Для реального приймання замовлень потрібен сервер або сервіс обробки форм.","This is a demo store: the order is saved only in your browser. A server or form service is required to receive real orders.")}</p></div>`}}
+
+function renderCheckout(){
+ const summary=$("#checkoutSummary");
+ if(!summary)return;
+
+ const c=cart();
+
+ if(!c.length){
+  summary.innerHTML=`<div class="empty">
+   ${tr("Кошик порожній. Спочатку додай товар.","Your basket is empty. Add a product first.")}
+   <p><a href="catalog.html" class="btn">${tr("До каталогу","Shop now")}</a></p>
+  </div>`;
+  $("#orderForm").style.display="none";
+  return;
+ }
+
+ let total=0;
+
+ summary.innerHTML=`<div class="notice">
+  ${c.map(x=>{
+   const p=PRODUCTS.find(y=>y.id===x.id);
+   if(!p)return "";
+   total+=p.priceGBP*x.qty;
+   return `${productName(p)} × ${x.qty}`;
+  }).join("<br>")}
+  <hr>
+  <strong>${tr("Разом:","Total:")} ${money(total)}</strong>
+ </div>`;
+
+ $("#orderForm").onsubmit=async e=>{
+  e.preventDefault();
+
+  const form=e.target;
+  const button=form.querySelector('[type="submit"]');
+  const data=Object.fromEntries(new FormData(form));
+
+  if(!window.supabase || !supabaseClient){
+   alert("Помилка підключення Supabase. Перевір файли підключення.");
+   return;
+  }
+
+  button.disabled=true;
+  button.textContent=tr("Надсилання...","Sending...");
+
+  const orderNumber="LV"+Date.now().toString().slice(-7);
+
+  const orderData={
+   order_number:orderNumber,
+   customer_name:data.name,
+   customer_email:data.email,
+   customer_phone:data.phone,
+   delivery_address:data.address,
+   delivery_method:data.delivery,
+   customer_comment:data.comment || "",
+   items:c.map(x=>{
+    const p=PRODUCTS.find(y=>y.id===x.id);
+    return {
+     id:x.id,
+     name:productName(p),
+     quantity:x.qty,
+     priceGBP:p.priceGBP
+    };
+   }).filter(x=>x.id),
+   total_amount:Number(total.toFixed(2)),
+   payment_status:"pending",
+   order_status:"new"
+  };
+
+  const {error}=await supabaseClient
+   .from("orders")
+   .insert([orderData]);
+
+  if(error){
+   console.error("Supabase order error:",error);
+   alert("Не вдалося надіслати замовлення. Перевір підключення та налаштування Supabase.");
+   button.disabled=false;
+   button.textContent=tr("Підтвердити замовлення","Place order");
+   return;
+  }
+
+  saveCart([]);
+  form.style.display="none";
+
+  $("#orderResult").innerHTML=`
+   <div class="notice">
+    <h2>${tr("Дякуємо за замовлення!","Thank you for your order!")}</h2>
+    <p>${tr("Номер замовлення:","Order number:")}
+    <strong>${orderNumber}</strong></p>
+    <p>${tr("Замовлення успішно надіслано!","Your order was successfully submitted!")}</p>
+   </div>`;
+ };
+}
 function renderAccount(){const form=$("#accountForm");if(!form)return;form.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));localStorage.setItem("lavera_demo_user",JSON.stringify({name:d.name,email:d.email}));$("#accountResult").innerHTML=`<div class="notice">${tr("Вітаємо,","Welcome, ")}${escapeHTML(d.name)}! ${tr("Це демонстраційний профіль.","This is a demo profile.")}</div>`;form.reset()}}
 function renderContacts(){const c=$("#contactDetails");if(!c)return;const rows=[["Email",`mailto:${STORE.email}`,STORE.email], [tr("Телефон","Phone"),`tel:${STORE.phone}`,STORE.phone],["Telegram",STORE.telegram,STORE.telegram],["Instagram",STORE.instagram,STORE.instagram],["Facebook",STORE.facebook,STORE.facebook]];c.innerHTML=rows.map(([n,u,v])=>`<div class="contact-line"><strong>${n}</strong><a href="${u}" target="_blank" rel="noopener">${v}</a></div>`).join("")}
 function applyTranslations(){const dict={uk:{heroEyebrow:"НОВА КОЛЕКЦІЯ",heroTitle:"Деталі, що створюють настрій",heroText:"Сумочки та аксесуари для кожного твого дня.",shopNow:"Переглянути каталог",featured:"ОБРАНЕ ДЛЯ ТЕБЕ",popular:"Популярні товари",allProducts:"Усі товари →",ourMood:"НАШ НАСТРІЙ",bannerTitle:"Менше зайвого. Більше твого.",bannerText:"Речі, які легко поєднувати та приємно носити.",reviewsEyebrow:"ВАШІ ВРАЖЕННЯ",reviewsTitle:"Відгуки покупців",collection:"КОЛЕКЦІЯ LAVÉRA",catalog:"Каталог",catalogIntro:"Знайди річ, яка пасує саме тобі.",category:"Категорія",allCategories:"Усі категорії",sort:"Сортування",cart:"Кошик",checkout:"Оформлення замовлення",yourName:"Ім’я та прізвище",phone:"Номер телефону",address:"Адреса доставки",delivery:"Спосіб доставки",comment:"Коментар до замовлення",placeOrder:"Підтвердити замовлення",demoNotice:"Демо-режим: замовлення зберігається лише в цьому браузері й не надсилається магазину.",account:"Особистий кабінет",password:"Пароль",register:"Зареєструватися / Увійти",accountNotice:"Демо-реєстрація: дані зберігаються локально в браузері. Не використовуй справжній пароль.",contacts:"Контакти",contactIntro:"Напиши нам — ми допоможемо з вибором.",about:"Про магазин",aboutTitle:"LAVÉRA — твій щоденний акцент",aboutText:"Ми збираємо колекцію сумочок та аксесуарів, які поєднують простоту, комфорт і жіночний характер. Наша ідея — допомогти знайти саме ту деталь, з якою кожен день відчувається особливим."},en:{heroEyebrow:"NEW COLLECTION",heroTitle:"Little details, lovely moments",heroText:"Handbags and accessories for every day.",shopNow:"Explore the collection",featured:"PICKED FOR YOU",popular:"Popular pieces",allProducts:"View all →",ourMood:"OUR MOOD",bannerTitle:"Less fuss. More you.",bannerText:"Easy-to-style pieces made for everyday moments.",reviewsEyebrow:"KIND WORDS",reviewsTitle:"Customer reviews",collection:"THE LAVÉRA COLLECTION",catalog:"Shop all",catalogIntro:"Find the piece that feels like you.",category:"Category",allCategories:"All categories",sort:"Sort by",cart:"Basket",checkout:"Checkout",yourName:"Full name",phone:"Phone number",address:"Delivery address",delivery:"Delivery method",comment:"Order note",placeOrder:"Place order",demoNotice:"Demo mode: the order is saved only in this browser and is not sent to the store.",account:"My account",password:"Password",register:"Register / Sign in",accountNotice:"Demo account: details are stored locally in this browser. Do not use your real password.",contacts:"Contact",contactIntro:"Get in touch — we are happy to help.",about:"About us",aboutTitle:"LAVÉRA — your everyday accent",aboutText:"We curate handbags and accessories that bring together simplicity, comfort and a feminine touch. Our idea is to help you find that special detail that makes every day feel lovely."}};document.documentElement.lang=getLang();document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(dict[getLang()][k])el.textContent=dict[getLang()][k]})}
