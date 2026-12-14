@@ -89,7 +89,7 @@ function renderCheckout(){
     const p=PRODUCTS.find(y=>y.id===x.id);
     return {
      id:x.id,
-     name:productName(p),
+     product_name:productName(p),
      quantity:x.qty,
      priceGBP:p.priceGBP
     };
