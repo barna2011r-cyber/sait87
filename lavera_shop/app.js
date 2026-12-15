@@ -103,13 +103,13 @@ function renderCheckout(){
    .from("orders")
    .insert([orderData]);
 
-  if(error){
-   console.error("Supabase order error:",error);
-   alert("Не вдалося надіслати замовлення. Перевір підключення та налаштування Supabase.");
-   button.disabled=false;
-   button.textContent=tr("Підтвердити замовлення","Place order");
-   return;
-  }
+if(error){
+    console.error("Supabase order error:", error);
+    alert("Помилка Supabase: " + error.message);
+    button.disabled = false;
+    button.textContent = tr("Підтвердити замовлення","Place order");
+    return;
+}
 
   saveCart([]);
   form.style.display="none";
