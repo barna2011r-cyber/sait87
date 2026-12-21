@@ -130,10 +130,181 @@ if(error){
  };
 }
 
+
 function renderAccount() {
   const registerForm = $("#registerForm");
   const loginForm = $("#loginForm");
+  const resetForm = $("#passwordResetForm");
   const result = $("#accountResult");
+  const forgotButton = $("#forgotPassword");
+
+  if (!registerForm || !loginForm || !resetForm || !result) return;
+
+  const showMessage = message => {
+    result.textContent = message;
+  };
+
+  const showProfile = user => {
+    registerForm.style.display = "none";
+    loginForm.style.display = "none";
+    resetForm.hidden = true;
+    forgotButton.style.display = "none";
+
+    result.innerHTML = "";
+
+    const heading = document.createElement("h2");
+    heading.textContent = "Вітаємо, " +
+      (user.user_metadata?.full_name || user.email) + "!";
+
+    const email = document.createElement("p");
+    email.textContent = "Email: " + user.email;
+
+    const logout = document.createElement("button");
+    logout.type = "button";
+    logout.className = "btn full";
+    logout.textContent = "Вийти з акаунта";
+
+    logout.onclick = async () => {
+      const { error } = await supabaseClient.auth.signOut();
+
+      if (error) {
+        showMessage(error.message);
+      } else {
+        location.reload();
+      }
+    };
+
+    result.append(heading, email, logout);
+  };
+
+  registerForm.onsubmit = async e => {
+    e.preventDefault();
+
+    const d = Object.fromEntries(new FormData(registerForm));
+
+    if (d.password !== d.confirmPassword) {
+      showMessage("Паролі не збігаються.");
+      return;
+    }
+
+    const { data, error } = await supabaseClient.auth.signUp({
+      email: d.email.trim(),
+      password: d.password,
+      options: {
+        data: { full_name: d.name.trim() }
+      }
+    });
+
+    if (error) {
+      showMessage("Помилка реєстрації: " + error.message);
+      return;
+    }
+
+    registerForm.reset();
+
+    if (data.session) {
+      showProfile(data.user);
+    } else {
+      showMessage("Реєстрацію створено. Якщо потрібно, підтвердь email.");
+    }
+  };
+
+  loginForm.onsubmit = async e => {
+    e.preventDefault();
+
+    const d = Object.fromEntries(new FormData(loginForm));
+
+    const { data, error } =
+      await supabaseClient.auth.signInWithPassword({
+        email: d.email.trim(),
+        password: d.password
+      });
+
+    if (error) {
+      showMessage("Помилка входу: " + error.message);
+      return;
+    }
+
+    showProfile(data.user);
+  };
+
+  forgotButton.onclick = async () => {
+    const email = loginForm.elements.email.value.trim();
+
+    if (!email) {
+      showMessage("Спочатку введи свій email у формі входу.");
+      loginForm.elements.email.focus();
+      return;
+    }
+
+    forgotButton.disabled = true;
+    showMessage("Надсилаємо лист...");
+
+    const { error } =
+      await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+
+    forgotButton.disabled = false;
+
+    if (error) {
+      showMessage("Помилка: " + error.message);
+      return;
+    }
+
+    showMessage(
+      "Якщо акаунт із цією адресою існує, на нього надіслано лист для відновлення пароля. Перевір також папку Спам."
+    );
+  };
+
+  resetForm.onsubmit = async e => {
+    e.preventDefault();
+
+    const d = Object.fromEntries(new FormData(resetForm));
+
+    if (d.newPassword !== d.confirmNewPassword) {
+      showMessage("Паролі не збігаються.");
+      return;
+    }
+
+    const { data, error } =
+      await supabaseClient.auth.updateUser({
+        password: d.newPassword
+      });
+
+    if (error) {
+      showMessage("Не вдалося змінити пароль: " + error.message);
+      return;
+    }
+
+    resetForm.reset();
+    resetForm.hidden = true;
+    showMessage("Пароль успішно змінено!");
+    showProfile(data.user);
+  };
+
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      registerForm.style.display = "none";
+      loginForm.style.display = "none";
+      forgotButton.style.display = "none";
+      resetForm.hidden = false;
+      showMessage("Введи новий пароль.");
+    }
+  });
+
+  supabaseClient.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage(error.message);
+      return;
+    }
+
+    if (data.session) {
+      showProfile(data.session.user);
+    }
+  });
+}
+
 
   if (!registerForm || !loginForm || !result) return;
 
