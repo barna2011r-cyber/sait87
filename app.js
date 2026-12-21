@@ -120,7 +120,7 @@ if(error){
    <div class="notice">
     <h2>${tr("Дякуємо за замовлення!","Thank you for your order!")}</h2>
     <p>${tr("Номер замовлення:","Order number:")}
-  <strong>${ordernumber}</strong></p>
+  <strong>${orderNumber}</strong></p>
     <p>${tr("Замовлення успішно надіслано!","Your order was successfully submitted!")}</p>
    </div>`;
  };
