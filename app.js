@@ -129,7 +129,155 @@ if(error){
    </div>`;
  };
 }
-function renderAccount(){const form=$("#accountForm");if(!form)return;form.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));localStorage.setItem("lavera_demo_user",JSON.stringify({name:d.name,email:d.email}));$("#accountResult").innerHTML=`<div class="notice">${tr("Вітаємо,","Welcome, ")}${escapeHTML(d.name)}! ${tr("Це демонстраційний профіль.","This is a demo profile.")}</div>`;form.reset()}}
+
+function renderAccount() {
+  const registerForm = $("#registerForm");
+  const loginForm = $("#loginForm");
+  const result = $("#accountResult");
+
+  if (!registerForm || !loginForm || !result) return;
+
+  if (!supabaseClient) {
+    result.textContent = "Помилка підключення Supabase.";
+    return;
+  }
+
+  const showMessage = (message) => {
+    result.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "notice";
+    p.textContent = message;
+    result.appendChild(p);
+  };
+
+  const showProfile = (user) => {
+    registerForm.style.display = "none";
+    loginForm.style.display = "none";
+
+    const name =
+      user.user_metadata?.full_name ||
+      user.email ||
+      "Покупець";
+
+    result.innerHTML = "";
+
+    const heading = document.createElement("h2");
+    heading.textContent = `Вітаємо, ${name}!`;
+
+    const email = document.createElement("p");
+    email.textContent = `Email: ${user.email}`;
+
+    const logout = document.createElement("button");
+    logout.type = "button";
+    logout.className = "btn full";
+    logout.textContent = "Вийти з акаунта";
+
+    logout.onclick = async () => {
+      logout.disabled = true;
+
+      const { error } = await supabaseClient.auth.signOut();
+
+      if (error) {
+        showMessage(error.message);
+        logout.disabled = false;
+        return;
+      }
+
+      location.reload();
+    };
+
+    result.append(heading, email, logout);
+  };
+
+  registerForm.onsubmit = async (e) => {
+    e.preventDefault();
+
+    const data = Object.fromEntries(
+      new FormData(registerForm)
+    );
+
+    if (data.password !== data.confirmPassword) {
+      showMessage("Паролі не збігаються.");
+      return;
+    }
+
+    const button = registerForm.querySelector(
+      '[type="submit"]'
+    );
+
+    button.disabled = true;
+
+    const { data: signupData, error } =
+      await supabaseClient.auth.signUp({
+        email: data.email.trim(),
+        password: data.password,
+        options: {
+          data: {
+            full_name: data.name.trim()
+          }
+        }
+      });
+
+    button.disabled = false;
+
+    if (error) {
+      showMessage("Помилка реєстрації: " + error.message);
+      return;
+    }
+
+    registerForm.reset();
+
+    if (signupData.session) {
+      showProfile(signupData.user);
+    } else {
+      showMessage(
+        "Реєстрацію створено! Перевір свою електронну пошту та підтвердь email, щоб увійти."
+      );
+    }
+  };
+
+  loginForm.onsubmit = async (e) => {
+    e.preventDefault();
+
+    const data = Object.fromEntries(
+      new FormData(loginForm)
+    );
+
+    const button = loginForm.querySelector(
+      '[type="submit"]'
+    );
+
+    button.disabled = true;
+
+    const { data: loginData, error } =
+      await supabaseClient.auth.signInWithPassword({
+        email: data.email.trim(),
+        password: data.password
+      });
+
+    button.disabled = false;
+
+    if (error) {
+      showMessage("Не вдалося увійти: " + error.message);
+      return;
+    }
+
+    loginForm.reset();
+    showProfile(loginData.user);
+  };
+
+  supabaseClient.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage(error.message);
+      return;
+    }
+
+    if (data.session) {
+      showProfile(data.session.user);
+    }
+  });
+}
+
 function renderContacts(){const c=$("#contactDetails");if(!c)return;const rows=[["Email",`mailto:${STORE.email}`,STORE.email], [tr("Телефон","Phone"),`tel:${STORE.phone}`,STORE.phone],["Telegram",STORE.telegram,STORE.telegram],["Instagram",STORE.instagram,STORE.instagram],["Facebook",STORE.facebook,STORE.facebook]];c.innerHTML=rows.map(([n,u,v])=>`<div class="contact-line"><strong>${n}</strong><a href="${u}" target="_blank" rel="noopener">${v}</a></div>`).join("")}
 function applyTranslations(){const dict={uk:{heroEyebrow:"НОВА КОЛЕКЦІЯ",heroTitle:"Деталі, що створюють настрій",heroText:"Сумочки та аксесуари для кожного твого дня.",shopNow:"Переглянути каталог",featured:"ОБРАНЕ ДЛЯ ТЕБЕ",popular:"Популярні товари",allProducts:"Усі товари →",ourMood:"НАШ НАСТРІЙ",bannerTitle:"Менше зайвого. Більше твого.",bannerText:"Речі, які легко поєднувати та приємно носити.",reviewsEyebrow:"ВАШІ ВРАЖЕННЯ",reviewsTitle:"Відгуки покупців",collection:"КОЛЕКЦІЯ LAVÉRA",catalog:"Каталог",catalogIntro:"Знайди річ, яка пасує саме тобі.",category:"Категорія",allCategories:"Усі категорії",sort:"Сортування",cart:"Кошик",checkout:"Оформлення замовлення",yourName:"Ім’я та прізвище",phone:"Номер телефону",address:"Адреса доставки",delivery:"Спосіб доставки",comment:"Коментар до замовлення",placeOrder:"Підтвердити замовлення",demoNotice:"Демо-режим: замовлення зберігається лише в цьому браузері й не надсилається магазину.",account:"Особистий кабінет",password:"Пароль",register:"Зареєструватися / Увійти",accountNotice:"Демо-реєстрація: дані зберігаються локально в браузері. Не використовуй справжній пароль.",contacts:"Контакти",contactIntro:"Напиши нам — ми допоможемо з вибором.",about:"Про магазин",aboutTitle:"LAVÉRA — твій щоденний акцент",aboutText:"Ми збираємо колекцію сумочок та аксесуарів, які поєднують простоту, комфорт і жіночний характер. Наша ідея — допомогти знайти саме ту деталь, з якою кожен день відчувається особливим."},en:{heroEyebrow:"NEW COLLECTION",heroTitle:"Little details, lovely moments",heroText:"Handbags and accessories for every day.",shopNow:"Explore the collection",featured:"PICKED FOR YOU",popular:"Popular pieces",allProducts:"View all →",ourMood:"OUR MOOD",bannerTitle:"Less fuss. More you.",bannerText:"Easy-to-style pieces made for everyday moments.",reviewsEyebrow:"KIND WORDS",reviewsTitle:"Customer reviews",collection:"THE LAVÉRA COLLECTION",catalog:"Shop all",catalogIntro:"Find the piece that feels like you.",category:"Category",allCategories:"All categories",sort:"Sort by",cart:"Basket",checkout:"Checkout",yourName:"Full name",phone:"Phone number",address:"Delivery address",delivery:"Delivery method",comment:"Order note",placeOrder:"Place order",demoNotice:"Demo mode: the order is saved only in this browser and is not sent to the store.",account:"My account",password:"Password",register:"Register / Sign in",accountNotice:"Demo account: details are stored locally in this browser. Do not use your real password.",contacts:"Contact",contactIntro:"Get in touch — we are happy to help.",about:"About us",aboutTitle:"LAVÉRA — your everyday accent",aboutText:"We curate handbags and accessories that bring together simplicity, comfort and a feminine touch. Our idea is to help you find that special detail that makes every day feel lovely."}};document.documentElement.lang=getLang();document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(dict[getLang()][k])el.textContent=dict[getLang()][k]})}
 
