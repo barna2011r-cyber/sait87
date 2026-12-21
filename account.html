@@ -53,8 +53,25 @@
         </label>
 
         <button class="btn full" type="submit">Увійти</button>
+        <button class="mini-btn" type="button" id="forgotPassword">
+  Забули пароль?
+</button>
       </form>
+<form id="passwordResetForm" class="form-card" hidden>
+  <h2>Встановити новий пароль</h2>
 
+  <label>Новий пароль
+    <input name="newPassword" type="password" minlength="8" required>
+  </label>
+
+  <label>Повтори новий пароль
+    <input name="confirmNewPassword" type="password" minlength="8" required>
+  </label>
+
+  <button class="btn full" type="submit">
+    Зберегти новий пароль
+  </button>
+</form>
       <div id="accountResult"></div>
     </section>
   </main>
