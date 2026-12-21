@@ -75,14 +75,15 @@ function renderCheckout(){
   button.disabled=true;
   button.textContent=tr("Надсилання...","Sending...");
 
-  const orderNumber="LV"+Date.now().toString().slice(-7);
+
 
   const orderData={
-   order_number:orderNumber,
+  
    customer_name:data.name,
    customer_email:data.email,
    customer_phone:data.phone,
    delivery_address:data.address,
+   delivery_service:data.delivery,
    delivery_method:data.delivery,
    customer_comment:data.comment || "",
    items:c.map(x=>{
@@ -99,9 +100,11 @@ function renderCheckout(){
    order_status:"new"
   };
 
-  const {error}=await supabaseClient
-   .from("orders")
-   .insert([orderData]);
+const {data: savedOrder, error}=await supabaseClient
+  .from("orders")
+  .insert([orderData])
+  .select("order_number")
+  .single();
 
 if(error){
     console.error("Supabase order error:", error);
@@ -118,7 +121,7 @@ if(error){
    <div class="notice">
     <h2>${tr("Дякуємо за замовлення!","Thank you for your order!")}</h2>
     <p>${tr("Номер замовлення:","Order number:")}
-    <strong>${orderNumber}</strong></p>
+  <strong>${savedOrder.order_number}</strong></p>
     <p>${tr("Замовлення успішно надіслано!","Your order was successfully submitted!")}</p>
    </div>`;
  };
