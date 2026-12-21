@@ -1,3 +1,7 @@
+const supabaseClient = window.supabase.createClient(
+  "https://gotvmxuigbblvhznuuhr.supabase.co",
+  "sb_publishable_T_HjT-Lzz5GFmiKZGF2R4A_-A2x64Tl"
+);
 const $ = s => document.querySelector(s);
 const getLang = () => localStorage.getItem("lavera_lang") || "uk";
 const getCurrency = () => localStorage.getItem("lavera_currency") || STORE.defaultCurrency;
