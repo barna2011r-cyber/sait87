@@ -100,11 +100,10 @@ function renderCheckout(){
    order_status:"new"
   };
 
-const {data: savedOrder, error}=await supabaseClient
-  .from("orders")
-  .insert([orderData])
-  .select("order_number")
-  .single();
+const {data: orderNumber, error}=await supabaseClient
+  .rpc("create_order", {
+    order_data: orderData
+  });
 
 if(error){
     console.error("Supabase order error:", error);
@@ -121,7 +120,7 @@ if(error){
    <div class="notice">
     <h2>${tr("Дякуємо за замовлення!","Thank you for your order!")}</h2>
     <p>${tr("Номер замовлення:","Order number:")}
-  <strong>${savedOrder.order_number}</strong></p>
+  <strong>${ordernumber}</strong></p>
     <p>${tr("Замовлення успішно надіслано!","Your order was successfully submitted!")}</p>
    </div>`;
  };
