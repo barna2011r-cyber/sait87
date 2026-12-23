@@ -155,7 +155,46 @@ currency: getCurrency()
  };
 }
 
+async function loadMyOrders(user, box) {
+  const { data: orders, error } = await supabaseClient
+    .from("orders")
+    .select("order_number, created_at, items, total_amount, currency, payment_status, order_status")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
 
+  if (error) {
+    box.textContent = "Не вдалося завантажити замовлення: " + error.message;
+    return;
+  }
+
+  if (!orders.length) {
+    box.textContent = "У тебе поки немає замовлень.";
+    return;
+  }
+
+  box.innerHTML = orders.map(order => {
+    const items = Array.isArray(order.items)
+      ? order.items.map(item =>
+          `<p>${escapeHTML(item.product_name)} × ${item.quantity}</p>`
+        ).join("")
+      : "";
+
+    const amount = order.currency === "UAH"
+      ? `${Number(order.total_amount).toLocaleString("uk-UA")} ₴`
+      : `£${Number(order.total_amount).toFixed(2)}`;
+
+    return `
+      <article class="notice">
+        <h3>Замовлення №${order.order_number}</h3>
+        <p>Дата: ${new Date(order.created_at).toLocaleDateString("uk-UA")}</p>
+        ${items}
+        <p><strong>Сума: ${amount}</strong></p>
+        <p>Статус: ${escapeHTML(order.order_status || "new")}</p>
+        <p>Оплата: ${escapeHTML(order.payment_status || "pending")}</p>
+      </article>
+    `;
+  }).join("");
+}
 
 function renderAccount() {
   const registerForm = $("#registerForm");
@@ -200,7 +239,20 @@ function renderAccount() {
       }
     };
 
-    result.append(heading, email, logout);
+  result.append(heading, email);
+
+const ordersTitle = document.createElement("h3");
+ordersTitle.textContent = "Мої замовлення";
+result.appendChild(ordersTitle);
+
+const ordersBox = document.createElement("div");
+ordersBox.id = "myOrders";
+ordersBox.textContent = "Завантаження замовлень...";
+result.appendChild(ordersBox);
+
+result.appendChild(logout);
+
+loadMyOrders(user, ordersBox);
   };
 
   registerForm.onsubmit = async e => {
