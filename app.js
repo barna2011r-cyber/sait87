@@ -125,7 +125,8 @@ async function renderCheckout(){
      priceGBP: p.priceGBP
     };
    }).filter(Boolean),
-   total_amount: Number(total.toFixed(2))
+  total_amount: Number((getCurrency() === "UAH" ? total * STORE.gbpToUah : total).toFixed(2)),
+currency: getCurrency()
   };
 
   const { data: orderNumber, error } =
