@@ -252,6 +252,8 @@ result.appendChild(ordersBox);
 
 result.appendChild(logout);
 
+    console.log("ПРОФІЛЬ ВІДКРИТО", user.id);
+    
 loadMyOrders(user, ordersBox);
   };
 
