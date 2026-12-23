@@ -239,7 +239,7 @@ function renderAccount() {
       }
     };
 
-  result.append(heading, email);
+result.append(heading, email);
 
 const ordersTitle = document.createElement("h3");
 ordersTitle.textContent = "Мої замовлення";
