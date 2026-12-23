@@ -36,99 +36,124 @@ function renderCart(){const root=$("#cartContent");if(!root)return;const c=cart(
 function changeQty(id,q){let c=cart();let x=c.find(y=>y.id===id);if(x)x.qty=Math.max(1,Math.min(20,Number(q)||1));saveCart(c);renderCart()}
 function removeItem(id){saveCart(cart().filter(x=>x.id!==id));renderCart()}
 
-function renderCheckout(){
- const summary=$("#checkoutSummary");
- if(!summary)return;
 
- const c=cart();
+async function renderCheckout(){
+ const summary = $("#checkoutSummary");
+ const form = $("#orderForm");
 
- if(!c.length){
-  summary.innerHTML=`<div class="empty">
+ if (!summary || !form) return;
+
+ const c = cart();
+
+ if (!c.length){
+  summary.innerHTML = `<div class="empty">
    ${tr("Кошик порожній. Спочатку додай товар.","Your basket is empty. Add a product first.")}
    <p><a href="catalog.html" class="btn">${tr("До каталогу","Shop now")}</a></p>
   </div>`;
-  $("#orderForm").style.display="none";
+  form.style.display = "none";
   return;
  }
 
- let total=0;
+ let total = 0;
 
- summary.innerHTML=`<div class="notice">
-  ${c.map(x=>{
-   const p=PRODUCTS.find(y=>y.id===x.id);
-   if(!p)return "";
-   total+=p.priceGBP*x.qty;
+ summary.innerHTML = `<div class="notice">
+  ${c.map(x => {
+   const p = PRODUCTS.find(y => y.id === x.id);
+   if (!p) return "";
+   total += p.priceGBP * x.qty;
    return `${productName(p)} × ${x.qty}`;
   }).join("<br>")}
   <hr>
   <strong>${tr("Разом:","Total:")} ${money(total)}</strong>
  </div>`;
 
- $("#orderForm").onsubmit=async e=>{
+ const { data: { session }, error: sessionError } =
+  await supabaseClient.auth.getSession();
+
+ if (sessionError){
+  summary.innerHTML += `<p class="notice">${escapeHTML(sessionError.message)}</p>`;
+  form.style.display = "none";
+  return;
+ }
+
+ if (!session){
+  form.style.display = "none";
+  summary.innerHTML += `
+   <div class="notice">
+    <p>${tr("Щоб оформити замовлення, спочатку увійди в акаунт.","Please sign in before placing an order.")}</p>
+    <a href="account.html" class="btn">${tr("Увійти в акаунт","Sign in")}</a>
+   </div>`;
+  return;
+ }
+
+ form.style.display = "";
+
+ form.onsubmit = async e => {
   e.preventDefault();
 
-  const form=e.target;
-  const button=form.querySelector('[type="submit"]');
-  const data=Object.fromEntries(new FormData(form));
+  const button = form.querySelector('[type="submit"]');
+  const data = Object.fromEntries(new FormData(form));
 
-  if(!window.supabase || !supabaseClient){
-   alert("Помилка підключення Supabase. Перевір файли підключення.");
+  const { data: { session: currentSession } } =
+   await supabaseClient.auth.getSession();
+
+  if (!currentSession){
+   alert(tr("Спочатку увійди в акаунт.","Please sign in first."));
+   location.href = "account.html";
    return;
   }
 
-  button.disabled=true;
-  button.textContent=tr("Надсилання...","Sending...");
+  button.disabled = true;
+  button.textContent = tr("Надсилання...","Sending...");
 
+  const orderData = {
+   customer_name: data.name,
+   customer_email: data.email,
+   customer_phone: data.phone,
+   delivery_address: data.address,
+   delivery_service: data.delivery,
+   delivery_method: data.delivery,
+   customer_comment: data.comment || "",
+   items: c.map(x => {
+    const p = PRODUCTS.find(y => y.id === x.id);
+    if (!p) return null;
 
-
-  const orderData={
-  
-   customer_name:data.name,
-   customer_email:data.email,
-   customer_phone:data.phone,
-   delivery_address:data.address,
-   delivery_service:data.delivery,
-   delivery_method:data.delivery,
-   customer_comment:data.comment || "",
-   items:c.map(x=>{
-    const p=PRODUCTS.find(y=>y.id===x.id);
     return {
-     id:x.id,
-     product_name:productName(p),
-     quantity:x.qty,
-     priceGBP:p.priceGBP
+     id: x.id,
+     product_name: productName(p),
+     quantity: x.qty,
+     priceGBP: p.priceGBP
     };
-   }).filter(x=>x.id),
-   total_amount:Number(total.toFixed(2)),
-   payment_status:"pending",
-   order_status:"new"
+   }).filter(Boolean),
+   total_amount: Number(total.toFixed(2))
   };
 
-const {data: orderNumber, error}=await supabaseClient
-  .rpc("create_order", {
+  const { data: orderNumber, error } =
+   await supabaseClient.rpc("create_order", {
     order_data: orderData
-  });
+   });
 
-if(error){
-    console.error("Supabase order error:", error);
-    alert("Помилка Supabase: " + error.message);
-    button.disabled = false;
-    button.textContent = tr("Підтвердити замовлення","Place order");
-    return;
-}
+  if (error){
+   console.error("Supabase order error:", error);
+   alert("Помилка Supabase: " + error.message);
+   button.disabled = false;
+   button.textContent = tr("Підтвердити замовлення","Place order");
+   return;
+  }
 
   saveCart([]);
-  form.style.display="none";
+  form.style.display = "none";
 
-  $("#orderResult").innerHTML=`
+  $("#orderResult").innerHTML = `
    <div class="notice">
     <h2>${tr("Дякуємо за замовлення!","Thank you for your order!")}</h2>
     <p>${tr("Номер замовлення:","Order number:")}
-  <strong>${orderNumber}</strong></p>
+    <strong>${orderNumber}</strong></p>
     <p>${tr("Замовлення успішно надіслано!","Your order was successfully submitted!")}</p>
    </div>`;
  };
 }
+
 
 
 function renderAccount() {
