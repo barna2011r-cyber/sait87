@@ -36,8 +36,8 @@ function renderCart(){const root=$("#cartContent");if(!root)return;const c=cart(
 function changeQty(id,q){let c=cart();let x=c.find(y=>y.id===id);if(x)x.qty=Math.max(1,Math.min(20,Number(q)||1));saveCart(c);renderCart()}
 function removeItem(id){saveCart(cart().filter(x=>x.id!==id));renderCart()}
 
-
 async function renderCheckout(){
+
  const summary = $("#checkoutSummary");
  const form = $("#orderForm");
 
