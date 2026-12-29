@@ -158,7 +158,7 @@ currency: getCurrency()
 async function loadMyOrders(user, box) {
   const { data: orders, error } = await supabaseClient
     .from("orders")
-    .select("order_number, created_at, items, total_amount, currency, payment_status, order_status")
+    .select("order_number, created_at, items, total_amount, currency, payment_status, order_status, tracking_number, tracking_url")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -191,6 +191,8 @@ async function loadMyOrders(user, box) {
         <p><strong>Сума: ${amount}</strong></p>
         <p>Статус: ${escapeHTML(order.order_status || "new")}</p>
         <p>Оплата: ${escapeHTML(order.payment_status || "pending")}</p>
+        ${order.tracking_number ? `<p>ТТН: ${escapeHTML(order.tracking_number)}</p>` : ""}
+${order.tracking_url && /^https:\/\//i.test(order.tracking_url) ? `<p><a href="${escapeHTML(order.tracking_url)}" target="_blank" rel="noopener noreferrer">Відстежити доставку</a></p>` : ""}
       </article>
     `;
   }).join("");
