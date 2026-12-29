@@ -419,4 +419,7 @@ function renderAdmin(){
 }
 
 function init(){const h=$("#header");if(h)h.innerHTML=header();const f=$("#footer");if(f)f.innerHTML=footer();updateCartCount();applyTranslations();renderHome();renderCatalog();renderProduct();renderCart();renderCheckout();renderAccount();renderContacts();renderAdmin();const toggle=$("#menuToggle");if(toggle)toggle.onclick=()=>$("#mainNav").classList.toggle("open");const lang=$("#langSelect");if(lang)lang.onchange=()=>{localStorage.setItem("lavera_lang",lang.value);location.reload()};const cur=$("#currencySelect");if(cur)cur.onchange=()=>{localStorage.setItem("lavera_currency",cur.value);location.reload()}}
-document.addEventListener("DOMContentLoaded",init);
+document.addEventListener("DOMContentLoaded", () => {
+  console.log("LAVERA APP ЗАПУСТИВСЯ");
+  init();
+});
